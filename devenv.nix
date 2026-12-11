@@ -23,6 +23,8 @@
     };
     hbaConf = ''
       local all all peer
+      # Odoo 18 checks pg_database via the maintenance DB at startup.
+      host postgres zen_odoo_dev 127.0.0.1/32 scram-sha-256
       host odoo18_test zen_odoo_dev 127.0.0.1/32 scram-sha-256
       host all all 0.0.0.0/0 reject
       host all all ::/0 reject

@@ -23,7 +23,9 @@ db_ready() {
   [[ "${PGPORT:-}" == "$port" && -n "${PGDATA:-}" && -f "$PGDATA/.devenv_initialized" ]] || return 1
   [[ -f "$PGDATA/postmaster.pid" && "$(sed -n '4p' "$PGDATA/postmaster.pid")" == "$port" ]] || return 1
   pg_ctl status -D "$PGDATA" >/dev/null 2>&1 || return 1
-  sql -Atqc 'SELECT 1' >/dev/null
+  sql -Atqc 'SELECT 1' >/dev/null || return 1
+  # The server CLI checks for the target DB using the maintenance connection.
+  PGPASSWORD="$password" psql -X -w -h 127.0.0.1 -p "$port" -U "$role" -d postgres -v ON_ERROR_STOP=1 -Atqc "SELECT 1 FROM pg_database WHERE datname = 'odoo18_test'" | grep -qx 1
 }
 check_db() { db_ready || die "Start this lab's PostgreSQL with devenv up -d postgres (port $port)."; }
 db_kind() {

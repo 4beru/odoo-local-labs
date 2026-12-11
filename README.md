@@ -6,7 +6,7 @@ An isolated Odoo 18 lab for developing ZenERP addons on Linux: Devenv supervises
 
 - Image: full ID in `odoo-image.lock`, local-only (`--pull=never`), linux/amd64, customized Odoo 18 release 20260609 with AFIP/pyafipws dependencies.
 - Nixpkgs: revision pinned in `devenv.yaml`, matching the infrastructure pin. Devenv generates `devenv.lock` on first evaluation; review and commit it.
-- PostgreSQL 17: 127.0.0.1:55432, database `odoo18_test`, non-superuser role `zen_odoo_dev`, SCRAM over TCP. This is a NEW cluster, not the previous lab's PostgreSQL on 5432.
+- PostgreSQL 17: 127.0.0.1:55432, database `odoo18_test`, non-superuser role `zen_odoo_dev`, SCRAM over TCP. The same role can connect to the local maintenance database `postgres` for Odoo's startup database-existence query; no extra role privileges are granted by this rule. Other databases and remote TCP clients remain rejected. This is a NEW cluster, not the previous lab's PostgreSQL on 5432.
 - Odoo: http://127.0.0.1:8069, host networking, non-root keep-id mapping, read-only image and addon mounts, writable local filestore/cache. Workers and cron disabled, proxy mode off, `--dev=all`. Host networking is not network isolation: the process can reach other host services and the Internet.
 - State persists under `$DEVENV_STATE` (normally .devenv), outside Git. Local passwords in the tracked INI are deliberately public test values; use only on a trusted single-user workstation, never real production data or credentials.
 
