@@ -21,8 +21,8 @@ with zipfile.ZipFile(source) as archive:
         raise ValueError("Unexpected manifest size")
     manifest = json.loads(archive.read(manifest_info))
     version = manifest.get("version", "")
-    if not isinstance(version, str) or not re.fullmatch(r"18\.0(?:\.\d+)*(?:-\d{8})?", version):
-        raise ValueError(f"Expected Odoo 18.0, got {version!r}")
+    if not isinstance(version, str) or not re.fullmatch(r"18\.\d+(?:[.\-+~_][A-Za-z0-9]+)*", version):
+        raise ValueError(f"Expected Odoo 18.x, got {version!r}")
     selected = []
     for entry in entries:
         name = entry.filename
