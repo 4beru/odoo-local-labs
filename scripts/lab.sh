@@ -143,12 +143,44 @@ restore_zip() {
   rm -- "$pending"
   printf 'ZIP restored and Odoo neutralization completed. Review local data before running odoo-db-approve.\n'
 }
+audit_db() {
+  check_db
+  no_pending
+  stopped
+  require_odoo
+  prepare
+  # Only module names/versions/states/dependency metadata leave the DB.
+  # The SELECT runs in a read-only transaction on the fixed local connection.
+  local metadata
+  metadata="$(sql -Atq -c "
+    BEGIN READ ONLY;
+    SELECT coalesce(json_agg(row_to_json(m) ORDER BY m.name), '[]'::json)
+    FROM (
+      SELECT i.name, i.latest_version AS version, i.state,
+        ARRAY(SELECT d.name FROM ir_module_module_dependency d WHERE d.module_id = i.id ORDER BY d.name) AS db_dependencies
+      FROM ir_module_module i
+      WHERE i.state IN ('installed','to upgrade','to remove','to install')
+    ) m;
+    COMMIT;
+  ")" || die "Could not read module metadata."
+  # Same image, paths and effective UID as serve; network disabled and data RO.
+  printf '%s\n' "$metadata" | pod run --rm -i --pull=never \
+    --network=none --image-volume=ignore \
+    --userns="keep-id:uid=$uid,gid=$gid" --user="$uid:$gid" \
+    --cap-drop=all --security-opt=no-new-privileges --read-only \
+    -v "$data:/var/lib/odoo:ro" \
+    -v "$root/config/odoo.conf:/etc/odoo/odoo.conf:ro" \
+    -v "$DEVENV_STATE/qz-certs:/etc/odoo/qz_certs:ro" \
+    -v "$root/scripts/audit-odoo-modules.py:/tmp/audit-odoo-modules.py:ro" \
+    "${mounts[@]}" --entrypoint=/usr/bin/python3 "$image" /tmp/audit-odoo-modules.py
+}
 approve_db() {
   [[ -f "$review" ]] || die "No ZIP restore review pending."
   check_db
   no_pending
   stopped
   require_odoo
+  audit_db || die "Module audit failed; approval marker retained."
   printf 'Confirm custom integrations and sensitive data were reviewed/neutralized. Type APPROVE: '
   read -r confirm
   [[ "$confirm" == APPROVE ]] || die "Cancelled."
@@ -195,6 +227,7 @@ case "$action" in
     pod run --rm --pull=never --image-volume=ignore --network=none --entrypoint=/usr/bin/python3 "$image" -c 'import odoo, pyafipws, M2Crypto; print("Odoo and AFIP imports OK")'
     if db_ready; then printf 'PostgreSQL: ready (%s)\n' "$(db_kind)"; else printf 'PostgreSQL: not ready (start postgres)\n'; fi
     ;;
+  audit) audit_db ;;
   approve) approve_db ;;
   serve|init|install|update|test|shell|restore)
     check_db

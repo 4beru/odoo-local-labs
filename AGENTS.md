@@ -10,3 +10,5 @@
 - Before changes: bash -n scripts/lab.sh. Local acceptance: devenv shell, odoo-doctor, devenv up, authenticated SQL and /web/health. Do not claim runtime tests passed unless executed.
 
 - ZIP restores use PostgreSQL's local psql and Odoo's native neutralize command. Do not bypass the review marker; inspect and neutralize custom integrations and personal data before approval. Do not automatically download or read production data over SSH.
+
+- Run odoo-db-audit before approving a restored DB. The approval command must rerun the offline, read-only addon/dependency audit and fail closed; warnings need review. Do not equate an audit pass with safe integrations or successful ORM startup.

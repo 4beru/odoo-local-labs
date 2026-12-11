@@ -74,9 +74,16 @@ The restore checks the Odoo 18 manifest and archive paths, extracts SQL/filestor
 
 **Before starting Odoo**, review the restored data and custom integrations (AFIP/ARCA, Mercado Pago, QZ Tray, email, webhooks, external APIs and personal data). Native neutralization does not anonymize personal data or guarantee that third-party addons are disabled. Use SQL diagnostics on the local database to inspect and remove production secrets, disable external actions, and use sandbox credentials. A review marker blocks Odoo startup, ORM shell and module operations until you explicitly confirm the review:
 
+    odoo-db-audit
+    # Review/neutralize custom integrations separately, then:
     odoo-db-approve
     exit
+    devenv processes down
     devenv up
+
+### Preflight module audit
+
+`odoo-db-audit` reads active and pending module metadata with a read-only SQL transaction. It checks configured and effective addon paths, module discovery and manifests using the actual Odoo loader, dependencies (including transitive and recorded DB dependencies), Python/binary requirements through Odoo's dependency checker, and duplicate module names. It runs with the pinned OCI image, identical addon bind mounts and UID/GID, network disabled, read-only persistent data, and no HTTP or ORM registry. Required missing/ambiguous/uninstallable modules or unsatisfied dependencies fail; version differences, pending states and unused duplicates warn. `odoo-db-approve` repeats this audit and retains the review marker if it fails. A passing audit does not prove registry/schema compatibility or integration safety; no automatic update or install occurs. Review warnings and neutralize custom integrations manually before approval.
 
 The PostgreSQL server can remain running in the background. If your Devenv version requires it, stop the postgres-only supervisor before launching the full stack using `devenv processes down`; data persists. Never use real customer credentials or allow real payment/fiscal operations from this lab.
 
@@ -91,6 +98,7 @@ To export a lab database later, stop Odoo first, run `pg_dump -Fc` against this 
 ## Validation
 
     bash -n scripts/lab.sh
+    python3 -m unittest discover -s tests -v
     devenv shell
     odoo-doctor
     exit
