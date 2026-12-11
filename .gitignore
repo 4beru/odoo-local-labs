@@ -1,0 +1,17 @@
+/.devenv/
+/.devenv.*
+!/.devenv.example
+/.direnv/
+/devenv.local.nix
+/devenv.local.yaml
+/config/*.local
+/.env
+/.env.*
+/backups/
+/qz-certs/
+*.dump
+*.sql
+*.zip
+*.log
+__pycache__/
+*.py[cod]
