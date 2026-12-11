@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Extract only Odoo's SQL and filestore from a trusted database-manager ZIP."""
 import json
+import re
 import shutil
 import stat
 import sys
@@ -20,7 +21,7 @@ with zipfile.ZipFile(source) as archive:
         raise ValueError("Unexpected manifest size")
     manifest = json.loads(archive.read(manifest_info))
     version = manifest.get("version", "")
-    if not isinstance(version, str) or not (version == "18.0" or version.startswith("18.0.")):
+    if not isinstance(version, str) or not re.fullmatch(r"18\.0(?:\.\d+)*(?:-\d{8})?", version):
         raise ValueError(f"Expected Odoo 18.0, got {version!r}")
     selected = []
     for entry in entries:
