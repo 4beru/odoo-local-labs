@@ -8,3 +8,5 @@
 - Never commit actual credentials, certificates, dumps, filestore or workstation-specific paths. Use synthetic/sanitized data and sandbox integrations; no actual payments, fiscal documents, mail or webhooks.
 - Stop the Odoo process before install/update/test/restore; tests can modify data, use a disposable lab database. Never delete data or reset state without explicit authorization.
 - Before changes: bash -n scripts/lab.sh. Local acceptance: devenv shell, odoo-doctor, devenv up, authenticated SQL and /web/health. Do not claim runtime tests passed unless executed.
+
+- ZIP restores use PostgreSQL's local psql and Odoo's native neutralize command. Do not bypass the review marker; inspect and neutralize custom integrations and personal data before approval. Do not automatically download or read production data over SSH.

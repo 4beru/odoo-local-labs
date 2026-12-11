@@ -63,17 +63,28 @@ Run only the operation you need. Tests install/update the target module and can 
 
 ## Restore an existing local database
 
-The lab does not discover or copy any existing databases. Export a trusted **sanitized** Odoo 18 custom-format PostgreSQL dump (`pg_dump -Fc`) and matching sanitized filestore directory separately. Remove production credentials, payment/fiscal integrations, webhooks, mail, personal data and scheduled jobs before use. Disabling cron is insufficient to stop manual or synchronous outbound requests. Use sandbox accounts and review custom modules. Do not mount live production filestore paths.
-
-For an empty lab only:
+For a trusted Odoo 18 database-manager ZIP (includes SQL and filestore), place the archive in ignored `backups/` or use an absolute path. Keep the original unchanged and restrict filesystem access. Do not start the full lab first.
 
     devenv up -d postgres
     devenv shell
-    odoo-db-restore /path/to/sanitized.dump /path/to/sanitized-filestore
+    odoo-db-restore-status
+    odoo-db-restore backups/client.zip
+
+The restore checks the Odoo 18 manifest and archive paths, extracts SQL/filestore into a private temporary directory, restores SQL into the fixed empty `odoo18_test` database using `psql` with ON_ERROR_STOP and one transaction, then moves the filestore and invokes Odoo's native `neutralize` CLI. It never drops/replaces a database. A failed or interrupted restore leaves a marker blocking startup; inspect via `odoo-db-restore-status`. Do not remove that marker or delete the cluster without investigating. Only use trusted backups: SQL is executable code.
+
+**Before starting Odoo**, review the restored data and custom integrations (AFIP/ARCA, Mercado Pago, QZ Tray, email, webhooks, external APIs and personal data). Native neutralization does not anonymize personal data or guarantee that third-party addons are disabled. Use SQL diagnostics on the local database to inspect and remove production secrets, disable external actions, and use sandbox credentials. A review marker blocks Odoo startup, ORM shell and module operations until you explicitly confirm the review:
+
+    odoo-db-approve
     exit
     devenv up
 
-The second argument is the contents of the original per-database filestore directory, not its parent. It is optional only for a database without file-backed attachments. The helper restores to the fixed lab DB with no original ownership/ACLs, never overwrites a nonempty DB, requires an explicit confirmation, and copies the filestore to the matching new database name. It does not sanitize automatically. An interrupted/failed restore leaves a marker that blocks subsequent startup; inspect using `odoo-db-restore-status` and reconcile manually, preserving the source dump. No automatic drop/reset is implemented. For Odoo ZIP backups, extract/convert to a trusted PostgreSQL custom dump and matching filestore using a separate safe procedure; ZIP is not accepted by this helper.
+The PostgreSQL server can remain running in the background. If your Devenv version requires it, stop the postgres-only supervisor before launching the full stack using `devenv processes down`; data persists. Never use real customer credentials or allow real payment/fiscal operations from this lab.
+
+The existing alternative for a trusted **sanitized** PostgreSQL custom-format dump (`pg_dump -Fc`) plus matching filestore remains available:
+
+    odoo-db-restore /path/to/sanitized.dump /path/to/sanitized-filestore
+
+That path expects already sanitized data. The second argument is the contents of the original per-database filestore directory, not its parent. Omit it only when no file-backed attachments exist.
 
 To export a lab database later, stop Odoo first, run `pg_dump -Fc` against this lab using the explicit loopback connection above, and copy the matching filestore under `$DEVENV_STATE/odoo/filestore/odoo18_test`. Keep dumps and data outside Git.
 

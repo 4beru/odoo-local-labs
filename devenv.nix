@@ -56,6 +56,7 @@
     odoo-test.exec = ''exec bash "$DEVENV_ROOT/scripts/lab.sh" test "$@"'';
     odoo-shell.exec = ''exec bash "$DEVENV_ROOT/scripts/lab.sh" shell "$@"'';
     odoo-db-restore.exec = ''exec bash "$DEVENV_ROOT/scripts/lab.sh" restore "$@"'';
+    odoo-db-approve.exec = ''exec bash "$DEVENV_ROOT/scripts/lab.sh" approve "$@"'';
     odoo-db-restore-status.exec = ''exec bash "$DEVENV_ROOT/scripts/lab.sh" db-status "$@"'';
   };
 }

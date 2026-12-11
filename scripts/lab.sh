@@ -11,6 +11,7 @@ port=55432
 password=odoo-lab-local-only
 http_port=8069
 pending="$DEVENV_STATE/restore-pending"
+review="$DEVENV_STATE/restore-review-required"
 # A different checkout has a different container identity, never use --replace.
 name="odoo-local-labs-$(printf '%s' "$root" | sha256sum | cut -c1-12)"
 
@@ -115,7 +116,46 @@ with socket.socket() as sock:
         sys.exit(f"HTTP port occupied: {exc}")
 PY
 }
+restore_zip() {
+  [[ $# == 1 && -f "$1" ]] || die "Usage: odoo-db-restore backup.zip"
+  [[ "$(db_kind)" == empty ]] || die "Restore only to an empty lab database."
+  [[ ! -e "$data/filestore/$db" && ! -e "$review" ]] || die "Target filestore or review marker already exists."
+  printf 'Restore trusted Odoo 18 ZIP into 127.0.0.1:%s/%s. Type RESTORE: ' "$port" "$db"
+  read -r confirm
+  [[ "$confirm" == RESTORE ]] || die "Cancelled."
+  local staging
+  umask 077
+  staging="$(mktemp -d "$DEVENV_STATE/restore-zip.XXXXXXXX")"
+  trap 'rm -rf -- "$staging_cleanup"' EXIT
+  staging_cleanup="$staging"
+  python3 "$root/scripts/extract-odoo-zip.py" "$1" "$staging"
+  printf 'Incomplete ZIP restore of %s\n' "$db" > "$pending"
+  # Trusted Odoo-produced SQL only. The fixed local role owns just this lab DB.
+  sql --single-transaction -f "$staging/dump.sql"
+  require_odoo
+  if [[ -d "$staging/filestore" ]]; then
+    mv -- "$staging/filestore" "$data/filestore/$db"
+  fi
+  # Neutralize standard Odoo modules without starting HTTP or loading the ORM registry.
+  pod run "${opts[@]}" --entrypoint=/usr/bin/odoo "$image" neutralize --config=/etc/odoo/odoo.conf -d "$db"
+  # Odoo neutralization does not cover every custom integration or anonymize PII.
+  printf 'Review custom integrations, credentials, personal data and webhooks before allowing Odoo to start.\n' > "$review"
+  rm -- "$pending"
+  printf 'ZIP restored and Odoo neutralization completed. Review local data before running odoo-db-approve.\n'
+}
+approve_db() {
+  [[ -f "$review" ]] || die "No ZIP restore review pending."
+  check_db
+  no_pending
+  stopped
+  require_odoo
+  printf 'Confirm custom integrations and sensitive data were reviewed/neutralized. Type APPROVE: '
+  read -r confirm
+  [[ "$confirm" == APPROVE ]] || die "Cancelled."
+  rm -- "$review"
+}
 restore_db() {
+  if [[ $# -ge 1 && "$1" == *.[zZ][iI][pP] ]]; then restore_zip "$@"; return; fi
   [[ $# -ge 1 && $# -le 2 && -f "$1" ]] || die "Usage: odoo-db-restore sanitized.dump [sanitized-filestore-dir]"
   no_pending
   [[ "$(db_kind)" == empty ]] || die "Restore only to an empty lab database. No existing database is overwritten."
@@ -147,6 +187,7 @@ case "$action" in
     check_db
     printf 'Database: %s (%s)\n' "$db" "$(db_kind)"
     [[ ! -e "$pending" ]] || cat "$pending"
+    [[ ! -e "$review" ]] || cat "$review"
     ;;
   doctor)
     prepare
@@ -154,11 +195,13 @@ case "$action" in
     pod run --rm --pull=never --image-volume=ignore --network=none --entrypoint=/usr/bin/python3 "$image" -c 'import odoo, pyafipws, M2Crypto; print("Odoo and AFIP imports OK")'
     if db_ready; then printf 'PostgreSQL: ready (%s)\n' "$(db_kind)"; else printf 'PostgreSQL: not ready (start postgres)\n'; fi
     ;;
+  approve) approve_db ;;
   serve|init|install|update|test|shell|restore)
     check_db
     prepare
     stopped
     no_pending
+    if [[ "$action" != restore && -e "$review" ]]; then die "Restored data requires review; run odoo-db-approve after neutralizing custom integrations."; fi
     case "$action" in
       serve)
         check_http_port
